@@ -38,6 +38,17 @@ input {
   border: 1px solid #888;
 }
 
+#auto-capture-magnet {
+  width: auto;
+  min-height: auto;
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+}
+
+.setting-note {
+  font-size: 13px;
+}
+
 button {
   border: 0;
   padding: 8px 12px;

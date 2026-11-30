@@ -3,16 +3,21 @@ const host = document.getElementById("host");
 const port = document.getElementById("port");
 const secret = document.getElementById("secret");
 const result = document.getElementById("result");
+const autoCaptureMagnet = document.getElementById("auto-capture-magnet");
+const magnetCaptureResult = document.getElementById("magnet-capture-result");
 
 async function load() {
   const config = await API.storage.local.get([
     "receiverHost",
     "receiverPort",
-    "sharedSecret"
+    "sharedSecret",
+    "autoCaptureMagnet"
   ]);
   host.value = config.receiverHost || "";
   port.value = config.receiverPort || "8787";
   secret.value = config.sharedSecret || "";
+  autoCaptureMagnet.checked = config.autoCaptureMagnet === true;
+  autoCaptureMagnet.disabled = false;
 }
 
 document.getElementById("save").addEventListener("click", async () => {
@@ -40,6 +45,34 @@ document.getElementById("save").addEventListener("click", async () => {
   });
   result.textContent = "Settings saved.";
   result.className = "success";
+});
+
+autoCaptureMagnet.addEventListener("change", async () => {
+  const enabled = autoCaptureMagnet.checked;
+  autoCaptureMagnet.disabled = true;
+  magnetCaptureResult.textContent = "";
+  try {
+    if (enabled && !await API.permissions.request({ origins: ["https://*/*"] })) {
+      autoCaptureMagnet.checked = false;
+      magnetCaptureResult.textContent = "Allow Firefox website access to enable magnet capture.";
+      return;
+    }
+    const response = await API.runtime.sendMessage({ type: "set-magnet-capture", enabled });
+    if (!response.ok) throw new Error(response.error);
+    magnetCaptureResult.textContent = enabled ? "Magnet capture enabled." : "Magnet capture disabled.";
+  } catch (error) {
+    const config = await API.storage.local.get("autoCaptureMagnet");
+    autoCaptureMagnet.checked = config.autoCaptureMagnet === true;
+    magnetCaptureResult.textContent = error.message || "Could not change the magnet capture setting.";
+  } finally {
+    autoCaptureMagnet.disabled = false;
+  }
+});
+
+API.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.autoCaptureMagnet) {
+    autoCaptureMagnet.checked = changes.autoCaptureMagnet.newValue === true;
+  }
 });
 
 load();
