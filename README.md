@@ -129,6 +129,16 @@ reserved for the developer. The generated `Send to Raspberry Pi/` project and
 its builds stay in your local checkout. Make Safari extension changes in
 `safari-extension/`.
 
+### Auto capture magnet links in Safari
+
+Enable **Auto capture magnet** in the extension settings. The option is off
+by default. Grant the extension access to the website through Safari’s
+toolbar or extension settings, then reload the page if needed.
+
+Click a magnet link and choose **OK** to send the full link to the Pi. Choose
+**Cancel** to let Safari open the link as usual. The toolbar badge shows
+`OK` when the receiver queues the magnet.
+
 ## Install the Firefox extension
 
 1. Open `about:debugging#/runtime/this-firefox` in desktop Firefox.

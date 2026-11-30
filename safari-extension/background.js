@@ -77,27 +77,43 @@ API.runtime.onInstalled.addListener(() => {
   });
 });
 
-API.contextMenus.onClicked.addListener(async (info) => {
-  if (info.menuItemId !== "send-torrent-link") return;
-  const uri = info.linkUrl;
-  if (!uri) return;
-
+async function submitWithBadge(uri) {
   await API.action.setBadgeText({ text: "…" });
-  let badge = "OK";
-  let title = "Torrent accepted by the Raspberry Pi";
   try {
-    await submitUri(uri);
+    const payload = await submitUri(uri);
+    await API.action.setTitle({ title: "Torrent accepted by the Raspberry Pi" });
+    await API.action.setBadgeText({ text: "OK" });
+    return payload;
   } catch (error) {
-    badge = "!";
-    title = error.message;
+    await API.action.setTitle({ title: error.message });
+    await API.action.setBadgeText({ text: "!" });
+    throw error;
   }
-  await API.action.setTitle({ title });
-  await API.action.setBadgeText({ text: badge });
+}
+
+API.contextMenus.onClicked.addListener(async (info) => {
+  if (info.menuItemId !== "send-torrent-link" || !info.linkUrl) return;
+  try {
+    await submitWithBadge(info.linkUrl);
+  } catch (_error) {
+    // The toolbar reports the failure.
+  }
 });
 
+async function submitCapturedMagnet(uri) {
+  const { autoCaptureMagnet } = await API.storage.local.get(["autoCaptureMagnet"]);
+  if (autoCaptureMagnet !== true || typeof uri !== "string" || !uri.startsWith("magnet:")) {
+    throw new Error("The magnet link was not sent. Check the auto capture setting.");
+  }
+  return await submitWithBadge(uri);
+}
+
 API.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message.type !== "submit-uri") return;
-  submitUri(message.uri)
+  const { type, uri } = message;
+  if (type !== "submit-uri" && type !== "submit-captured-magnet") return;
+
+  const submission = type === "submit-captured-magnet" ? submitCapturedMagnet(uri) : submitUri(uri);
+  submission
     .then((payload) => sendResponse({ ok: true, payload }))
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;
