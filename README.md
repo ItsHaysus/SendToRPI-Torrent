@@ -17,6 +17,7 @@ magnet links and `.torrent` URLs in qBittorrent.
 - `receiver/receiver.py`: authenticated HTTP receiver
 - `receiver/config.example.json`: receiver configuration template
 - `receiver/send-to-rpi.service`: systemd unit
+- `receiver/install.sh`: Raspberry Pi receiver installer
 - `receiver/test_receiver.py`: receiver tests
 
 ## Configure and install qBittorrent
@@ -46,18 +47,24 @@ sudo systemctl status qbittorrent-nox@your-user.service
 
 ## Install the receiver
 
-Create the service account and copy the files:
+On the Raspberry Pi, clone this repository and run the installer from the
+repository root. Git, Python 3.9 or newer, and systemd are required:
 
 ```bash
-sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin send-to-rpi
-sudo install -d -m 0755 /opt/send-to-rpi
-sudo install -m 0755 receiver/receiver.py /opt/send-to-rpi/receiver.py
-sudo install -d -m 0750 /etc/send-to-rpi
-sudo install -m 0600 receiver/config.example.json /etc/send-to-rpi/config.json
-sudo install -m 0644 receiver/send-to-rpi.service /etc/systemd/system/send-to-rpi.service
+sudo apt-get install git python3
+git clone https://github.com/ItsHaysus/SendToRPI-Torrent.git
+cd SendToRPI-Torrent
+sudo ./receiver/install.sh
+```
+
+The script creates the `send-to-rpi` service account, installs the receiver
+under `/opt/send-to-rpi`, and installs the systemd unit. It creates
+`/etc/send-to-rpi/config.json` from the template on first install and preserves
+an existing configuration on subsequent runs. It does not start or enable the
+service. Edit the configuration before starting it:
+
+```bash
 sudoedit /etc/send-to-rpi/config.json
-sudo chown -R send-to-rpi:send-to-rpi /etc/send-to-rpi
-sudo chmod 0600 /etc/send-to-rpi/config.json
 ```
 
 In `/etc/send-to-rpi/config.json`, set `qbittorrent_url` to the Web UI base
@@ -93,7 +100,9 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now send-to-rpi
 ```
 
-The service restarts after reboot through systemd. Check status and logs:
+For an upgrade, rerun the installer and restart the service with
+`sudo systemctl restart send-to-rpi` after reviewing the configuration.
+The service starts after reboot through systemd. Check status and logs:
 
 ```bash
 sudo systemctl status send-to-rpi
