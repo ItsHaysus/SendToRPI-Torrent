@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Send to Raspberry Pi</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <h1>Send torrent</h1>
+      <label for="uri">Magnet link or torrent URL</label>
+      <input id="uri" type="url" autocomplete="off" spellcheck="false"
+             placeholder="magnet:?xt=urn:btih:...">
+      <button id="send" type="button">Send</button>
+      <p id="result" role="status" aria-live="polite"></p>
+      <button id="settings" class="link-button" type="button">Extension settings</button>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,12 +1,14 @@
 # SendToRPI Torrent
 
-A Safari Web Extension and a small Raspberry Pi HTTP receiver that queue
-magnet links and `.torrent` URLs in qBittorrent.
+Separate Safari and desktop Firefox extensions send magnet links and
+`.torrent` URLs to one Raspberry Pi HTTP receiver, which queues them in
+qBittorrent.
 
 ## Supported software
 
 - macOS 13 or newer with Safari 16 or newer
 - Safari Web Extension Xcode packaging
+- Desktop Firefox 140 or newer
 - Raspberry Pi OS 64-bit or 32-bit
 - Python 3.9 or newer
 - qBittorrent-nox with its Web UI enabled
@@ -14,6 +16,7 @@ magnet links and `.torrent` URLs in qBittorrent.
 ## What is included
 
 - `safari-extension/`: Safari Web Extension source
+- `firefox-extension/`: standalone desktop Firefox WebExtension source
 - `receiver/receiver.py`: authenticated HTTP receiver
 - `receiver/config.example.json`: receiver configuration template
 - `receiver/send-to-rpi.service`: systemd unit
@@ -122,7 +125,23 @@ xcrun safari-web-extension-converter safari-extension \
 Open the generated Xcode project, select a Development Team, build, and run
 the app once to register the extension. Enable it in Safari > Settings >
 Extensions. Replace the example bundle identifier with an identifier owned or
-reserved for the developer.
+reserved for the developer. The generated `Send to Raspberry Pi/` project and
+its builds stay in your local checkout. Make Safari extension changes in
+`safari-extension/`.
+
+## Install the Firefox extension
+
+1. Open `about:debugging#/runtime/this-firefox` in desktop Firefox.
+2. Choose **Load Temporary Add-on** and select
+   `firefox-extension/manifest.json`.
+3. Configure the extension as described below.
+
+Firefox removes temporary add-ons when it restarts. For a permanent install,
+package `firefox-extension/` and obtain a Mozilla-signed XPI through
+[Firefox Add-ons](https://www.extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
+Both extensions use the same receiver installation and configuration.
+
+## Configure either extension
 
 Open the extension settings and enter:
 
@@ -130,10 +149,10 @@ Open the extension settings and enter:
 - receiver port (default `8787`)
 - the exact same shared secret used in `config.json`
 
-The secret is stored by Safari in extension local storage. It is not sent to
-any third-party service. Anyone who can access the Mac profile can recover
-stored browser extension secrets, so use a dedicated secret and keep the Mac
-profile locked.
+Each browser stores its settings in extension local storage. The extension
+sends the shared secret and selected link to the configured Pi receiver.
+Anyone with access to your browser profile may be able to recover the stored
+secret, so use a dedicated secret and keep the profile locked.
 
 ## Receiver API
 
@@ -180,7 +199,8 @@ curl -i http://192.168.1.50:8787/api/torrents \
 ## Acceptance verification
 
 1. Configure and start qBittorrent and the receiver.
-2. Configure the Safari extension.
+2. Configure the extension in the browser you are testing. Repeat the
+   browser steps in Safari and Firefox.
 3. Paste a magnet and confirm a `202`/queued feedback.
 4. Paste an HTTP(S) `.torrent` URL and confirm it is queued.
 5. Right-click a magnet or `.torrent` link and use **Send link to Raspberry Pi**.

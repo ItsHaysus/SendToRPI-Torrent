@@ -5,3 +5,6 @@ __pycache__/
 X/
 *.xcodeproj/project.xcworkspace/
 *.xcodeproj/xcuserdata/
+
+# Local output from safari-web-extension-converter.
+/Send to Raspberry Pi/
