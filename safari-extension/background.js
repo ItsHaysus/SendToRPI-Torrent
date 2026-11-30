@@ -54,13 +54,17 @@ async function submitUri(uri) {
 
   let payload = {};
   try {
-    payload = await response.json();
+    payload = (await response.json()) || {};
   } catch (_error) {
     // The HTTP status and a generic message below are more useful than no feedback.
   }
 
   if (!response.ok) {
     throw new Error(payload.error || `Receiver rejected the request (${response.status}).`);
+  }
+  if (response.status !== 202 || payload.status !== "queued" ||
+      typeof payload.id !== "string" || !payload.id.trim()) {
+    throw new Error("The receiver returned an unexpected response.");
   }
   return payload;
 }
@@ -78,24 +82,17 @@ API.contextMenus.onClicked.addListener(async (info) => {
   const uri = info.linkUrl;
   if (!uri) return;
 
+  await API.action.setBadgeText({ text: "…" });
+  let badge = "OK";
+  let title = "Torrent accepted by the Raspberry Pi";
   try {
     await submitUri(uri);
-    if (API.notifications) {
-      API.notifications.create({
-        type: "basic",
-        title: "Torrent accepted",
-        message: "The Raspberry Pi queued the request."
-      });
-    }
   } catch (error) {
-    if (API.notifications) {
-      API.notifications.create({
-        type: "basic",
-        title: "Could not send torrent",
-        message: error.message
-      });
-    }
+    badge = "!";
+    title = error.message;
   }
+  await API.action.setTitle({ title });
+  await API.action.setBadgeText({ text: badge });
 });
 
 API.runtime.onMessage.addListener((message, _sender, sendResponse) => {

@@ -13,9 +13,7 @@ This is a simple, personal-use MVP.
 - The Pi runs a small receiver service and a headless torrent client.
 - The receiver communicates with the torrent client through its local API;
   submitted URLs must never be executed as shell commands.
-- The torrent client is selected during implementation. qBittorrent-nox or
-  Transmission-daemon are candidates; do not assume headless µTorrent is
-  available for the Pi's operating system and CPU architecture.
+- The Pi uses qBittorrent-nox as its headless torrent client.
 
 ## 3. Scope
 
@@ -192,11 +190,10 @@ Document these deployment steps when implementation choices are finalized:
 6. Verify the acceptance criteria above, including bad credentials and an
    unavailable downloader.
 
-## 9. Open implementation decisions
+## 9. Implementation decisions
 
-- Select the downloader based on the Pi model, OS, and CPU architecture.
-- Select the receiver implementation language/runtime and HTTP framework.
-- Confirm target Safari/macOS versions and the appropriate Safari extension
-  packaging/signing workflow.
-- Decide whether the extension stores the shared secret in extension storage
-  or asks for it each session; document the tradeoff.
+- The receiver uses Python 3.9+ and the standard library HTTP server.
+- qBittorrent-nox runs on Raspberry Pi OS and is controlled through its Web API.
+- The extension targets Safari 16+ on macOS 13+ and is packaged with Xcode.
+- Safari extension local storage keeps the shared secret across sessions.
+  Access to the Mac profile can expose the stored secret.

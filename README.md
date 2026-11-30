@@ -34,8 +34,15 @@ connects to it locally at `http://127.0.0.1:8080`. The receiver logs into the
 Web API and submits URLs through `POST /api/v2/torrents/add`. For instructions
 on enabling the Web UI, see the
 [qBittorrent Web UI guide](https://github.com/lgallard/qBittorrent-Controller/wiki/How-to-enable-the-qBittorrent-Web-UI).
-Run `qbittorrent-nox` under systemd (or another managed service) and enable it
-at boot; the SendToRPI service does not start or configure qBittorrent itself.
+On Raspberry Pi OS with the packaged systemd unit, run `qbittorrent-nox`
+once interactively under the Linux account that will own the downloads and
+finish the initial setup. Stop it with Ctrl+C, then start it as a service
+under the same account. Replace `your-user` with that Linux username:
+
+```bash
+sudo systemctl enable --now qbittorrent-nox@your-user.service
+sudo systemctl status qbittorrent-nox@your-user.service
+```
 
 ## Install the receiver
 
@@ -51,11 +58,11 @@ sudo install -m 0644 receiver/send-to-rpi.service /etc/systemd/system/send-to-rp
 sudoedit /etc/send-to-rpi/config.json
 sudo chown -R send-to-rpi:send-to-rpi /etc/send-to-rpi
 sudo chmod 0600 /etc/send-to-rpi/config.json
-sudo systemctl daemon-reload
-sudo systemctl enable --now send-to-rpi
 ```
 
-Set `shared_secret` to a long random value, generate with:
+In `/etc/send-to-rpi/config.json`, set `qbittorrent_url` to the Web UI base
+URL and enter the Web UI credentials in `qbittorrent_username` and
+`qbittorrent_password`. Set `shared_secret` to a long random value generated with:
 
 ```bash
 openssl rand -hex 32
@@ -66,16 +73,25 @@ with a real secret in this repository.
 
 The receiver only needs HTTP access to qBittorrent and should bind only to
 the Pi's LAN interface. Set `bind_host` to that LAN IPv4 address instead of
-`0.0.0.0` if the address is stable. Restrict the port with UFW:
+`0.0.0.0` if the address is stable. Before starting the receiver, restrict the port with UFW
+(using the actual LAN interface and subnet):
 
 ```bash
-sudo ufw allow in on eth0 from 192.168.0.0/16 to any port 8787 proto tcp
+sudo ufw allow in on eth0 from 192.168.1.0/24 to any port 8787 proto tcp
 sudo ufw deny in 8787
 sudo ufw enable
 ```
 
-Adjust the interface and LAN subnet for the network. Do not expose port 8787
-to the public internet or router port forwarding.
+If you administer the Pi over SSH, ensure your SSH access is allowed before
+enabling UFW. Keep port 8787 accessible only from your trusted LAN. The
+extension sends the shared secret over plain HTTP.
+
+Start the receiver after configuring the firewall and both sets of credentials:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now send-to-rpi
+```
 
 The service restarts after reboot through systemd. Check status and logs:
 
@@ -105,10 +121,6 @@ Open the extension settings and enter:
 - receiver port (default `8787`)
 - the exact same shared secret used in `config.json`
 
-In `/etc/send-to-rpi/config.json`, set `qbittorrent_url` to the Web UI base
-URL and set the qBittorrent Web UI username and password in
-`qbittorrent_username` and `qbittorrent_password`.
-
 The secret is stored by Safari in extension local storage. It is not sent to
 any third-party service. Anyone who can access the Mac profile can recover
 stored browser extension secrets, so use a dedicated secret and keep the Mac
@@ -132,7 +144,8 @@ Status responses:
 - `404`: wrong endpoint
 - `502`: qBittorrent unavailable or rejected the request
 
-The receiver accepts magnet URIs and HTTP(S) URLs whose path ends in
+The receiver accepts magnets with a 40-character hex or 32-character base32
+BTIH hash and HTTP(S) URLs whose path ends in
 `.torrent`. URLs to arbitrary pages are deliberately rejected.
 
 ## Test the receiver
@@ -144,16 +157,16 @@ cd receiver
 python3 -m unittest -v test_receiver.py
 ```
 
-Smoke test:
+For a smoke test, replace the address with the Pi LAN address and configured
+port. Substitute your configured secret and a working magnet link for a
+torrent you intend to queue. Run this from a trusted LAN client.
 
 ```bash
-curl -i -X POST http://127.0.0.1:8787/api/torrents \
+curl -i http://192.168.1.50:8787/api/torrents \
   -H 'Content-Type: application/json' \
-  -H 'Authorization: Bearer test-secret' \
-  -d '{"uri":"magnet:?xt=urn:btih:0123456789abcdef"}'
+  -H 'Authorization: Bearer REPLACE_WITH_CONFIGURED_SECRET' \
+  --data '{"uri":"REPLACE_WITH_WORKING_MAGNET_LINK"}'
 ```
-
-Use the real configured secret instead of `test-secret`.
 
 ## Acceptance verification
 
@@ -162,7 +175,8 @@ Use the real configured secret instead of `test-secret`.
 3. Paste a magnet and confirm a `202`/queued feedback.
 4. Paste an HTTP(S) `.torrent` URL and confirm it is queued.
 5. Right-click a magnet or `.torrent` link and use **Send link to Raspberry Pi**.
-   The submitted value is `info.linkUrl`, not the page URL.
+   Confirm the link target is queued and the toolbar badge shows `OK`. An
+   exclamation mark indicates failure. Hover over the button for details.
 6. Submit empty, malformed, FTP, and bad credentials; confirm errors.
 7. Stop the receiver or isolate the Pi network and confirm connection failure.
 8. Stop qBittorrent and confirm a non-success receiver response.
