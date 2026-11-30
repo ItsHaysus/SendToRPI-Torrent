@@ -7,7 +7,8 @@ For code changes:
 2. Create a focused feature branch from `main`; do not make changes directly
    on `main`.
 3. Implement the change, run the relevant tests and checks, and commit it on
-   the feature branch.
+   the feature branch. Run receiver tests from the repository root with
+   `(cd receiver && python3 -m unittest -v test_receiver.py)`.
 4. Push the branch with upstream tracking and open a pull request targeting
    `main`. Do not merge the pull request unless explicitly asked.
 5. Once the pull request is open, switch back to `main` and run

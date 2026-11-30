@@ -3,6 +3,7 @@ import http.cookiejar
 import json
 import logging
 import os
+import re
 import sys
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,6 +13,7 @@ from urllib.error import HTTPError, URLError
 
 CONFIG_PATH = os.environ.get("RECEIVER_CONFIG", "/etc/send-to-rpi/config.json")
 LOG = logging.getLogger("send-to-rpi")
+BTIH = re.compile(r"urn:btih:(?:[0-9a-f]{40}|[a-z2-7]{32})", re.IGNORECASE | re.ASCII)
 
 
 def load_config(path):
@@ -33,18 +35,21 @@ def valid_uri(uri):
     if not isinstance(uri, str):
         return False
     uri = uri.strip()
-    if not uri:
+    if not uri or any(char.isspace() or ord(char) < 32 for char in uri):
         return False
-    parsed = urlparse(uri)
+    try:
+        parsed = urlparse(uri)
+        port = parsed.port
+    except ValueError:
+        return False
     if parsed.scheme.lower() == "magnet":
         parameters = parse_qs(parsed.query)
-        return any(
-            value.lower().startswith("urn:btih:")
-            for value in parameters.get("xt", [])
+        return not parsed.netloc and not parsed.path and any(
+            BTIH.fullmatch(value) for value in parameters.get("xt", [])
         )
     if parsed.scheme.lower() not in ("http", "https"):
         return False
-    if not parsed.netloc:
+    if not parsed.hostname or port == 0:
         return False
     return parsed.path.lower().endswith(".torrent")
 

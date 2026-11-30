@@ -89,7 +89,7 @@ class ReceiverTests(unittest.TestCase):
                 error.close()
 
     def test_valid_magnet(self):
-        status, payload = self.request("magnet:?xt=urn:btih:0123456789abcdef")
+        status, payload = self.request("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567")
         self.assertEqual(status, 202)
         self.assertEqual(payload["status"], "queued")
 
@@ -106,6 +106,19 @@ class ReceiverTests(unittest.TestCase):
         status, payload = self.request("ftp://example.org/file.torrent")
         self.assertEqual(status, 400)
 
+    def test_rejects_malformed_torrent_uris(self):
+        for uri in (
+            "magnet:?xt=urn:btih:",
+            "magnet:?xt=urn:btih:1234",
+            "https://[broken/file.torrent",
+            "https://example.org:invalid/file.torrent",
+            "https://:8080/file.torrent",
+        ):
+            with self.subTest(uri=uri):
+                status, payload = self.request(uri)
+                self.assertEqual(status, 400)
+                self.assertIn("error", payload)
+
     def test_reports_downloader_rejection(self):
         status, payload = self.request("https://example.org/reject.torrent")
         self.assertEqual(status, 502)
@@ -120,7 +133,7 @@ class ReceiverTests(unittest.TestCase):
             "wrong-password"
         )
         try:
-            status, payload = self.request("magnet:?xt=urn:btih:0123456789abcdef")
+            status, payload = self.request("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567")
         finally:
             self.server.qbittorrent = original
         self.assertEqual(status, 502)
@@ -131,7 +144,7 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(status, 400)
 
     def test_validation_helper(self):
-        self.assertTrue(valid_uri("magnet:?xt=urn:btih:1234"))
+        self.assertTrue(valid_uri("magnet:?xt=urn:btih:" + "ABCD2345" * 4))
         self.assertTrue(valid_uri("http://example.org/file.torrent"))
         self.assertFalse(valid_uri(""))
         self.assertFalse(valid_uri("magnet:?dn=test"))

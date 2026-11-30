@@ -5,7 +5,6 @@
   "version": "1.0.0",
   "permissions": [
     "contextMenus",
-    "notifications",
     "storage"
   ],
   "host_permissions": [
