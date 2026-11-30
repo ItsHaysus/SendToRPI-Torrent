@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Send magnet links and torrent URLs from desktop Firefox to qBittorrent on your Raspberry Pi.">
+  <title>SendToRPI Torrent — Firefox setup</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="shell site-header">
+    <a class="wordmark" href="./">SendToRPI <span>Torrent</span></a>
+    <nav aria-label="Page navigation">
+      <a href="#setup">Setup</a>
+      <a href="#ai-disclosure">AI disclosure</a>
+    </nav>
+  </header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <h1 id="title">Send torrents to your Raspberry Pi.</h1>
+        <p>Queue magnet links and <code>.torrent</code> URLs in qBittorrent from desktop Firefox. Paste a link into the extension or right-click a link and choose <strong>Send link to Raspberry Pi</strong>.</p>
+        <a class="button" href="#setup">Set up your Raspberry Pi <span aria-hidden="true">↓</span></a>
+      </div>
+      <ol class="flow" aria-label="How a link is sent">
+        <li><span>Desktop Firefox</span><small>Send a magnet link or torrent URL</small></li>
+        <li><span>Raspberry Pi receiver</span><small>Authenticate the request on your LAN</small></li>
+        <li><span>qBittorrent</span><small>Queue the torrent on the Pi</small></li>
+      </ol>
+    </section>
+
+    <section class="section" id="setup">
+      <h2>Set up your Raspberry Pi</h2>
+      <p>Use Raspberry Pi OS with Python 3.9 or later and systemd. Install the receiver alongside qBittorrent on the same Pi.</p>
+      <ol class="steps">
+        <li>
+          <h3>Install qBittorrent</h3>
+          <pre><code>sudo apt-get update
+sudo apt-get install qbittorrent-nox git python3 openssl</code></pre>
+          <p>Run <code>qbittorrent-nox</code> as the Linux user that will own the downloads. Complete first-run setup and configure the Web UI with a strong username and password. Keep the Web UI on <code>127.0.0.1:8080</code> when possible. Stop the foreground process once setup is complete, then start the packaged systemd service. Replace <code>your-user</code> with that Linux username.</p>
+          <pre><code>sudo systemctl enable --now qbittorrent-nox@your-user.service</code></pre>
+        </li>
+        <li>
+          <h3>Install and configure the receiver</h3>
+          <p>The GitHub repository is private. You need an authorized checkout or a receiver package supplied by the maintainer. From the checkout or extracted package root, run:</p>
+          <pre><code>sudo ./receiver/install.sh
+openssl rand -hex 32
+sudoedit /etc/send-to-rpi/config.json</code></pre>
+          <p>Set <code>qbittorrent_url</code> to the Web UI address and set <code>qbittorrent_username</code> and <code>qbittorrent_password</code> to the Web UI credentials. Save the generated value as <code>shared_secret</code>. If the Pi has a stable LAN IPv4 address, set <code>bind_host</code> to that address.</p>
+          <p class="callout">The receiver uses plain HTTP. Restrict TCP port <code>8787</code> to your trusted LAN with your firewall and keep the port off the public internet.</p>
+          <pre><code>sudo systemctl enable --now send-to-rpi
+sudo systemctl status send-to-rpi</code></pre>
+        </li>
+        <li id="firefox">
+          <h3>Connect Firefox to the Pi</h3>
+          <p>In desktop Firefox 140 or later, install Send to Raspberry Pi. Open the extension settings and enter your Pi’s LAN hostname or IPv4 address, receiver port (default <code>8787</code>), and the same <code>shared_secret</code>. Send a link and check that it appears in qBittorrent.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="section disclosure" id="ai-disclosure">
+      <div>
+        <h2>AI-use disclosure</h2>
+        <p>OpenAI Codex assisted with development of this project and drafting this setup guide. The extension forwards the link you select to your configured receiver. Its link submission flow makes no calls to an AI service.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="shell">SendToRPI Torrent</footer>
+</body>
+</html>
