@@ -1,0 +1,15 @@
+[Unit]
+Description=Send to RPI Torrent Receiver
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/send-to-rpi/receiver.py
+Environment=RECEIVER_CONFIG=/etc/send-to-rpi/config.json
+Restart=on-failure
+RestartSec=5
+User=send-to-rpi
+WorkingDirectory=/opt/send-to-rpi
+
+[Install]
+WantedBy=multi-user.target

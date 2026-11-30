@@ -1,0 +1,8 @@
+{
+  "bind_host": "0.0.0.0",
+  "bind_port": 8787,
+  "shared_secret": "replace-with-a-long-random-secret",
+  "qbittorrent_url": "http://127.0.0.1:8080",
+  "qbittorrent_username": "replace-with-qbittorrent-username",
+  "qbittorrent_password": "replace-with-qbittorrent-password"
+}

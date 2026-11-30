@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Send to Raspberry Pi settings</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body style="width: 420px">
+    <main>
+      <h1>Raspberry Pi receiver</h1>
+      <label for="host">LAN address</label>
+      <input id="host" placeholder="raspberrypi.local or 192.168.1.50">
+      <label for="port">Receiver port</label>
+      <input id="port" inputmode="numeric" value="8787">
+      <label for="secret">Shared secret</label>
+      <input id="secret" type="password" autocomplete="current-password">
+      <button id="save" type="button">Save settings</button>
+      <p id="result" role="status" aria-live="polite"></p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>
