@@ -17,6 +17,17 @@
       <input id="secret" type="password" autocomplete="current-password">
       <button id="save" type="button">Save settings</button>
       <p id="result" role="status" aria-live="polite"></p>
+      <label>
+        <input id="auto-capture-magnet" type="checkbox" aria-describedby="magnet-capture-help"
+               disabled>
+        Auto capture magnet
+      </label>
+      <div class="setting-note">
+        <div id="magnet-capture-help">
+          Ask to send clicked magnet links to the Pi on websites you allow in Safari.
+        </div>
+        <div id="magnet-capture-result" role="status"></div>
+      </div>
     </main>
     <script src="options.js"></script>
   </body>
