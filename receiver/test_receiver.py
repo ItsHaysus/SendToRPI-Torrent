@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
 from urllib.request import Request, urlopen
 
-from receiver import QBittorrentClient, ReceiverServer, valid_uri
+from receiver import QBittorrentClient, ReceiverServer, normalize_uri, valid_uri
 
 
 class FakeQBittorrent(BaseHTTPRequestHandler):
@@ -96,6 +96,19 @@ class ReceiverTests(unittest.TestCase):
 
     def test_valid_torrent_url(self):
         status, payload = self.request("https://example.org/files/test.torrent")
+        self.assertEqual(status, 202)
+
+    def test_pasted_magnet_with_unescaped_display_name(self):
+        magnet = (
+            "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+            r"&dn=Sample [Open] #1&tr=udp\://tracker.example.org:6969/announce"
+        )
+        self.assertEqual(
+            normalize_uri(magnet),
+            "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+            "&dn=Sample%20%5BOpen%5D%20%231&tr=udp://tracker.example.org:6969/announce",
+        )
+        status, _ = self.request(magnet)
         self.assertEqual(status, 202)
 
     def test_safari_preflight_and_authenticated_response(self):

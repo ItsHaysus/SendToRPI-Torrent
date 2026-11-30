@@ -7,7 +7,7 @@ import re
 import sys
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 from urllib.request import HTTPCookieProcessor, Request, build_opener
 from urllib.error import HTTPError, URLError
 
@@ -32,10 +32,21 @@ def load_config(path):
     return config
 
 
-def valid_uri(uri):
+def normalize_uri(uri):
     if not isinstance(uri, str):
-        return False
+        return ""
     uri = uri.strip()
+    if uri.lower().startswith("magnet:?") and not any(ord(char) < 32 for char in uri):
+        uri = re.sub(r"([?&]tr=[a-z][a-z0-9+.-]*)\\(?=://)", r"\1", uri, flags=re.IGNORECASE)
+        try:
+            return quote(uri, safe=":/?&=%+@!$'()*;,")
+        except UnicodeEncodeError:
+            return ""
+    return uri
+
+
+def valid_uri(uri):
+    uri = normalize_uri(uri)
     if not uri or any(char.isspace() or ord(char) < 32 for char in uri):
         return False
     try:
@@ -164,7 +175,7 @@ class ReceiverHandler(BaseHTTPRequestHandler):
 
         request_id = str(uuid.uuid4())
         try:
-            self.server.qbittorrent.add(uri.strip())
+            self.server.qbittorrent.add(normalize_uri(uri))
         except (HTTPError, URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as error:
             LOG.error("qBittorrent failed for request %s: %s", request_id, error)
             self.send_json(502, {"error": "qBittorrent unavailable or rejected the request"})
