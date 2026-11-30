@@ -18,3 +18,18 @@ For code changes:
 Do not discard or overwrite unrelated worktree changes. If `main` cannot be
 fast-forwarded cleanly, stop and report the issue rather than force-updating
 the branch.
+
+## Release versioning
+
+For each release, bump the version from the latest published release using
+Semantic Versioning (`MAJOR.MINOR.PATCH`):
+
+- **MAJOR** for breaking changes to supported behavior or interfaces.
+- **MINOR** for backward-compatible features.
+- **PATCH** for backward-compatible bug fixes.
+
+Reset MINOR and PATCH when bumping MAJOR, and reset PATCH when bumping MINOR.
+Before building release assets, update the version in both
+`firefox-extension/manifest.json` and `safari-extension/manifest.json`.
+Use the same version in the Safari app's marketing version, the release asset
+filenames, and the GitHub release tag (`vMAJOR.MINOR.PATCH`).
