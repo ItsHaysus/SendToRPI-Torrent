@@ -1,0 +1,171 @@
+# SendToRPI Torrent
+
+A Safari Web Extension and a small Raspberry Pi HTTP receiver that queue
+magnet links and `.torrent` URLs in qBittorrent.
+
+## Supported software
+
+- macOS 13 or newer with Safari 16 or newer
+- Safari Web Extension Xcode packaging
+- Raspberry Pi OS 64-bit or 32-bit
+- Python 3.9 or newer
+- qBittorrent-nox with its Web UI enabled
+
+## What is included
+
+- `safari-extension/`: Safari Web Extension source
+- `receiver/receiver.py`: authenticated HTTP receiver
+- `receiver/config.example.json`: receiver configuration template
+- `receiver/send-to-rpi.service`: systemd unit
+- `receiver/test_receiver.py`: receiver tests
+
+## Configure and install qBittorrent
+
+On the Raspberry Pi:
+
+```bash
+sudo apt-get update
+sudo apt-get install qbittorrent-nox
+```
+
+Enable qBittorrent's Web UI and configure a strong Web UI username and
+password. Keep the Web UI bound to localhost when possible; the receiver
+connects to it locally at `http://127.0.0.1:8080`. The receiver logs into the
+Web API and submits URLs through `POST /api/v2/torrents/add`. For instructions
+on enabling the Web UI, see the
+[qBittorrent Web UI guide](https://github.com/lgallard/qBittorrent-Controller/wiki/How-to-enable-the-qBittorrent-Web-UI).
+Run `qbittorrent-nox` under systemd (or another managed service) and enable it
+at boot; the SendToRPI service does not start or configure qBittorrent itself.
+
+## Install the receiver
+
+Create the service account and copy the files:
+
+```bash
+sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin send-to-rpi
+sudo install -d -m 0755 /opt/send-to-rpi
+sudo install -m 0755 receiver/receiver.py /opt/send-to-rpi/receiver.py
+sudo install -d -m 0750 /etc/send-to-rpi
+sudo install -m 0600 receiver/config.example.json /etc/send-to-rpi/config.json
+sudo install -m 0644 receiver/send-to-rpi.service /etc/systemd/system/send-to-rpi.service
+sudoedit /etc/send-to-rpi/config.json
+sudo chown -R send-to-rpi:send-to-rpi /etc/send-to-rpi
+sudo chmod 0600 /etc/send-to-rpi/config.json
+sudo systemctl daemon-reload
+sudo systemctl enable --now send-to-rpi
+```
+
+Set `shared_secret` to a long random value, generate with:
+
+```bash
+openssl rand -hex 32
+```
+
+Keep the JSON file out of source control. It is intentionally not created
+with a real secret in this repository.
+
+The receiver only needs HTTP access to qBittorrent and should bind only to
+the Pi's LAN interface. Set `bind_host` to that LAN IPv4 address instead of
+`0.0.0.0` if the address is stable. Restrict the port with UFW:
+
+```bash
+sudo ufw allow in on eth0 from 192.168.0.0/16 to any port 8787 proto tcp
+sudo ufw deny in 8787
+sudo ufw enable
+```
+
+Adjust the interface and LAN subnet for the network. Do not expose port 8787
+to the public internet or router port forwarding.
+
+The service restarts after reboot through systemd. Check status and logs:
+
+```bash
+sudo systemctl status send-to-rpi
+sudo journalctl -u send-to-rpi -f
+```
+
+## Build and install the Safari extension
+
+On macOS, package the Web Extension source with Apple's converter:
+
+```bash
+xcrun safari-web-extension-converter safari-extension \
+  --app-name "Send to Raspberry Pi" \
+  --bundle-identifier com.example.sendtorpi
+```
+
+Open the generated Xcode project, select a Development Team, build, and run
+the app once to register the extension. Enable it in Safari > Settings >
+Extensions. Replace the example bundle identifier with an identifier owned or
+reserved for the developer.
+
+Open the extension settings and enter:
+
+- the Pi LAN hostname or address
+- receiver port (default `8787`)
+- the exact same shared secret used in `config.json`
+
+In `/etc/send-to-rpi/config.json`, set `qbittorrent_url` to the Web UI base
+URL and set the qBittorrent Web UI username and password in
+`qbittorrent_username` and `qbittorrent_password`.
+
+The secret is stored by Safari in extension local storage. It is not sent to
+any third-party service. Anyone who can access the Mac profile can recover
+stored browser extension secrets, so use a dedicated secret and keep the Mac
+profile locked.
+
+## Receiver API
+
+```http
+POST /api/torrents
+Content-Type: application/json
+Authorization: Bearer <shared-secret>
+
+{"uri":"magnet:?xt=urn:btih:..."}
+```
+
+Status responses:
+
+- `202` with `{"id":"<uuid>","status":"queued"}`: qBittorrent accepted the add
+- `400`: malformed JSON or unsupported/invalid URI
+- `401`: missing or incorrect shared secret
+- `404`: wrong endpoint
+- `502`: qBittorrent unavailable or rejected the request
+
+The receiver accepts magnet URIs and HTTP(S) URLs whose path ends in
+`.torrent`. URLs to arbitrary pages are deliberately rejected.
+
+## Test the receiver
+
+Run the tests on the Pi or development machine:
+
+```bash
+cd receiver
+python3 -m unittest -v test_receiver.py
+```
+
+Smoke test:
+
+```bash
+curl -i -X POST http://127.0.0.1:8787/api/torrents \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer test-secret' \
+  -d '{"uri":"magnet:?xt=urn:btih:0123456789abcdef"}'
+```
+
+Use the real configured secret instead of `test-secret`.
+
+## Acceptance verification
+
+1. Configure and start qBittorrent and the receiver.
+2. Configure the Safari extension.
+3. Paste a magnet and confirm a `202`/queued feedback.
+4. Paste an HTTP(S) `.torrent` URL and confirm it is queued.
+5. Right-click a magnet or `.torrent` link and use **Send link to Raspberry Pi**.
+   The submitted value is `info.linkUrl`, not the page URL.
+6. Submit empty, malformed, FTP, and bad credentials; confirm errors.
+7. Stop the receiver or isolate the Pi network and confirm connection failure.
+8. Stop qBittorrent and confirm a non-success receiver response.
+9. Reboot the Pi and verify both services with `systemctl`.
+10. Browse normally and confirm no requests are sent unless the popup or
+    context-menu action is used.

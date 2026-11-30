@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Send to Raspberry Pi",
+  "description": "Send a magnet link or torrent URL to a Raspberry Pi receiver.",
+  "version": "1.0.0",
+  "permissions": [
+    "contextMenus",
+    "notifications",
+    "storage"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Send to Raspberry Pi",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

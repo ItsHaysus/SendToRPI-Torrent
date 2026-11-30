@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.xcarchive
+X/
+*.xcodeproj/project.xcworkspace/
+*.xcodeproj/xcuserdata/
