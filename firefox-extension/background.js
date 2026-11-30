@@ -1,4 +1,13 @@
 const API = typeof browser !== "undefined" ? browser : chrome;
+const magnetCapturePermission = { origins: ["https://*/*"] };
+const magnetCaptureScript = {
+  id: "magnet-capture",
+  matches: ["http://*/*", "https://*/*"],
+  js: ["magnet-capture.js"],
+  allFrames: true,
+  runAt: "document_start"
+};
+let magnetCaptureChange = Promise.resolve();
 
 function normalizeReceiver(receiver) {
   const host = String(receiver.host || "").trim();
@@ -69,35 +78,93 @@ async function submitUri(uri) {
   return payload;
 }
 
-API.runtime.onInstalled.addListener(() => {
+function setMagnetCapture(enabled, { releasePermission = true } = {}) {
+  // Settings tabs and Firefox's permission manager can update this concurrently.
+  const change = magnetCaptureChange.then(async () => {
+    if (enabled && !await API.permissions.contains(magnetCapturePermission)) {
+      throw new Error("Allow Firefox website access to enable magnet capture.");
+    }
+
+    const filter = { ids: [magnetCaptureScript.id] };
+    const [registered] = await API.scripting.getRegisteredContentScripts(filter);
+    if (enabled && !registered) {
+      await API.scripting.registerContentScripts([magnetCaptureScript]);
+    } else if (!enabled && registered) {
+      await API.scripting.unregisterContentScripts(filter);
+    }
+    await API.storage.local.set({ autoCaptureMagnet: enabled });
+    if (!enabled && releasePermission) await API.permissions.remove(magnetCapturePermission);
+  });
+  magnetCaptureChange = change.catch(() => {});
+  return change;
+}
+
+API.runtime.onInstalled.addListener(async () => {
   API.contextMenus.create({
     id: "send-torrent-link",
     title: "Send link to Raspberry Pi",
     contexts: ["link"]
   });
+  const { autoCaptureMagnet } = await API.storage.local.get("autoCaptureMagnet");
+  if (autoCaptureMagnet) {
+    await setMagnetCapture(await API.permissions.contains(magnetCapturePermission));
+  }
 });
+
+API.permissions.onRemoved.addListener(async ({ origins }) => {
+  if (!origins?.includes(magnetCapturePermission.origins[0])) return;
+  await setMagnetCapture(false, { releasePermission: false });
+});
+
+async function submitWithBadge(uri) {
+  await API.action.setBadgeText({ text: "…" });
+  try {
+    const payload = await submitUri(uri);
+    await API.action.setTitle({ title: "Torrent accepted by the Raspberry Pi" });
+    await API.action.setBadgeText({ text: "OK" });
+    return payload;
+  } catch (error) {
+    await API.action.setTitle({ title: error.message });
+    await API.action.setBadgeText({ text: "!" });
+    throw error;
+  }
+}
 
 API.contextMenus.onClicked.addListener(async (info) => {
-  if (info.menuItemId !== "send-torrent-link") return;
-  const uri = info.linkUrl;
-  if (!uri) return;
-
-  await API.action.setBadgeText({ text: "…" });
-  let badge = "OK";
-  let title = "Torrent accepted by the Raspberry Pi";
+  if (info.menuItemId !== "send-torrent-link" || !info.linkUrl) return;
   try {
-    await submitUri(uri);
-  } catch (error) {
-    badge = "!";
-    title = error.message;
+    await submitWithBadge(info.linkUrl);
+  } catch (_error) {
+    // The toolbar reports the failure.
   }
-  await API.action.setTitle({ title });
-  await API.action.setBadgeText({ text: badge });
 });
 
-API.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message.type !== "submit-uri") return;
-  submitUri(message.uri)
+async function submitCapturedMagnet(uri) {
+  const { autoCaptureMagnet } = await API.storage.local.get("autoCaptureMagnet");
+  if (!autoCaptureMagnet || typeof uri !== "string" || !uri.startsWith("magnet:")) {
+    throw new Error("The magnet link was not sent. Check the auto capture setting.");
+  }
+  return await submitWithBadge(uri);
+}
+
+API.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  let operation;
+  switch (message.type) {
+    case "submit-uri":
+      operation = submitUri(message.uri);
+      break;
+    case "submit-captured-magnet":
+      operation = submitCapturedMagnet(message.uri);
+      break;
+    case "set-magnet-capture":
+      if (sender.url !== API.runtime.getURL("options.html") ||
+          typeof message.enabled !== "boolean") return;
+      operation = setMagnetCapture(message.enabled);
+      break;
+    default:
+      return;
+  }
+  operation
     .then((payload) => sendResponse({ ok: true, payload }))
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true;

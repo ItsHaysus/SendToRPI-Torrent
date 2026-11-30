@@ -151,6 +151,18 @@ package `firefox-extension/` and obtain a Mozilla-signed XPI through
 [Firefox Add-ons](https://www.extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
 Both extensions use the same receiver installation and configuration.
 
+### Auto capture magnet links in Firefox
+
+Enable **Auto capture magnet** in the Firefox extension settings and grant
+website access when Firefox asks. Reload any pages that were already open.
+The option is off by default.
+
+Click a magnet link on a website and choose **OK** to send the full link to
+the Pi. Choose **Cancel** to let Firefox open the link as usual. The toolbar
+badge shows `OK` when the receiver queues the magnet. The option applies to
+ordinary clicks on HTTP and HTTPS pages. The popup and context menu remain
+available for manual submissions.
+
 ## Configure either extension
 
 Open the extension settings and enter:
