@@ -14,6 +14,7 @@ from urllib.error import HTTPError, URLError
 CONFIG_PATH = os.environ.get("RECEIVER_CONFIG", "/etc/send-to-rpi/config.json")
 LOG = logging.getLogger("send-to-rpi")
 BTIH = re.compile(r"urn:btih:(?:[0-9a-f]{40}|[a-z2-7]{32})", re.IGNORECASE | re.ASCII)
+TORRENTS_PATH = "/api/torrents"
 
 
 def load_config(path):
@@ -110,11 +111,25 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
 
+    def do_OPTIONS(self):
+        if self.path != TORRENTS_PATH:
+            self.send_json(404, {"error": "Not found"})
+            return
+
+        self.send_response(204)
+        # Safari preflights JSON requests carrying an explicit bearer token.
+        # This API does not use browser cookies or other ambient credentials.
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.end_headers()
+
     def do_POST(self):
-        if urlparse(self.path).path != "/api/torrents":
+        if urlparse(self.path).path != TORRENTS_PATH:
             self.send_json(404, {"error": "Not found"})
             return
 

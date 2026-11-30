@@ -3,6 +3,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs
+from urllib.request import Request, urlopen
 
 from receiver import QBittorrentClient, ReceiverServer, valid_uri
 
@@ -96,6 +97,33 @@ class ReceiverTests(unittest.TestCase):
     def test_valid_torrent_url(self):
         status, payload = self.request("https://example.org/files/test.torrent")
         self.assertEqual(status, 202)
+
+    def test_safari_preflight_and_authenticated_response(self):
+        origin = "safari-web-extension://example"
+        preflight = Request(self.base, method="OPTIONS", headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        })
+        with urlopen(preflight, timeout=3) as response:
+            self.assertEqual(response.status, 204)
+            self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")
+            self.assertEqual(response.headers["Access-Control-Allow-Methods"], "POST")
+            self.assertEqual(response.headers["Access-Control-Allow-Headers"], "Authorization, Content-Type")
+            self.assertEqual(response.read(), b"")
+
+        submission = Request(
+            self.base,
+            data=b'{"uri":"https://example.org/test.torrent"}',
+            headers={
+                "Origin": origin,
+                "Content-Type": "application/json",
+                "Authorization": "Bearer test-secret",
+            },
+        )
+        with urlopen(submission, timeout=3) as response:
+            self.assertEqual(response.status, 202)
+            self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")
 
     def test_rejects_bad_auth(self):
         status, payload = self.request("magnet:?xt=urn:btih:1234", "wrong")
