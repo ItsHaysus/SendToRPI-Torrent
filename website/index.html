@@ -20,7 +20,9 @@
       <div>
         <h1 id="title">Send torrents to your Raspberry Pi.</h1>
         <p>Queue magnet links and <code>.torrent</code> URLs in qBittorrent from desktop Firefox. Paste a link into the extension or right-click a link and choose <strong>Send link to Raspberry Pi</strong>.</p>
+        <a class="button" href="https://addons.mozilla.org/firefox/downloads/file/5332454/7abe43b829eb4f4caf47-1.0.0.xpi" aria-describedby="firefox-download-note">Install for Firefox</a>
         <a class="button" href="#setup">Set up your Raspberry Pi <span aria-hidden="true">↓</span></a>
+        <p id="firefox-download-note"><small>The Mozilla download currently returns a 404 for public visitors.</small></p>
       </div>
       <ol class="flow" aria-label="How a link is sent">
         <li><span>Desktop Firefox</span><small>Send a magnet link or torrent URL</small></li>
@@ -61,7 +63,8 @@ sudo systemctl status send-to-rpi</code></pre>
     <section class="section disclosure" id="ai-disclosure">
       <div>
         <h2>AI-use disclosure</h2>
-        <p>OpenAI Codex assisted with development of this project and drafting this setup guide. The extension forwards the link you select to your configured receiver. Its link submission flow makes no calls to an AI service.</p>
+        <p>Yes, this page is “AI slop.” I used OpenAI Codex to draft it and help develop the project. I’m a professional programmer, and I reviewed the code myself. I built this project to keep up with the rapid rise of AI-assisted software development and see where these tools fit into my own work.</p>
+        <p>The extension sends the link you select to your configured Raspberry Pi receiver. It makes no calls to an AI service when you send a link.</p>
       </div>
     </section>
   </main>
