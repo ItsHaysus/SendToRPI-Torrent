@@ -60,6 +60,12 @@ autoCaptureMagnet.addEventListener("change", async () => {
     const response = await API.runtime.sendMessage({ type: "set-magnet-capture", enabled });
     if (!response.ok) throw new Error(response.error);
     magnetCaptureResult.textContent = enabled ? "Magnet capture enabled." : "Magnet capture disabled.";
+    if (enabled) {
+      window.alert(
+        "To send magnets from website buttons, open Firefox Settings → General → Applications.\n\n" +
+        "Find magnet and select Use Send to Raspberry Pi."
+      );
+    }
   } catch (error) {
     const config = await API.storage.local.get("autoCaptureMagnet");
     autoCaptureMagnet.checked = config.autoCaptureMagnet === true;
