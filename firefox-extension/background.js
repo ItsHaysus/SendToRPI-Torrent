@@ -35,6 +35,19 @@ async function getConfig() {
   return await API.storage.local.get(["receiverHost", "receiverPort", "sharedSecret"]);
 }
 
+function normalizeMagnetUri(uri) {
+  if (typeof uri !== "string") return uri;
+
+  return uri.replace(/^(magnet:\?)([^#]*)/i, (_match, prefix, query) => {
+    // Pasted links can contain literal spaces and escaped tracker addresses.
+    const normalizedQuery = query.replace(
+      /((?:^|&)tr=(?:https?|udp))\\?:\/\/([^/?&]*)/gi,
+      (_tracker, scheme, authority) => `${scheme}://${authority.replace(/\\\./g, ".")}`
+    );
+    return prefix + normalizedQuery.replace(/ /g, "%20");
+  });
+}
+
 async function submitUri(uri) {
   const config = await getConfig();
   const secret = String(config.sharedSecret || "").trim();
@@ -55,10 +68,11 @@ async function submitUri(uri) {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${secret}`
       },
-      body: JSON.stringify({ uri })
+      body: JSON.stringify({ uri: normalizeMagnetUri(uri) })
     });
   } catch (_error) {
-    throw new Error("Could not reach the Raspberry Pi receiver.");
+    throw new Error(`Could not reach the Raspberry Pi receiver at ${endpoint}. ` +
+      "Check the LAN address, port, and receiver service.");
   }
 
   let payload = {};

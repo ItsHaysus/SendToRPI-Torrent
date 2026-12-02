@@ -176,6 +176,21 @@ sends the shared secret and selected link to the configured Pi receiver.
 Anyone with access to your browser profile may be able to recover the stored
 secret, so use a dedicated secret and keep the profile locked.
 
+If Firefox reports that it cannot reach the receiver, run this from the same
+computer with your Pi's LAN address and receiver port:
+
+```bash
+curl --noproxy '*' --connect-timeout 5 -i -X POST http://192.168.1.50:8787/api/torrents
+```
+
+The receiver should return HTTP `401` with `Invalid or missing shared secret`
+in the response body. This check leaves the torrent queue untouched. If the
+connection fails, check `sudo systemctl status send-to-rpi` on the Pi and
+verify the receiver's bind address, port, and firewall. If curl reaches the
+receiver and Firefox still fails, compare the address in the Firefox error
+with the curl URL and check Firefox's proxy settings and the add-on's site
+access in `about:addons`.
+
 ## Receiver API
 
 ```http
