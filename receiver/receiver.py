@@ -72,9 +72,8 @@ class QBittorrentClient:
             method="POST"
         )
         with self.opener.open(login, timeout=10) as response:
-            login_result = response.read().decode("utf-8").strip()
-        if login_result != "Ok.":
-            raise RuntimeError("qBittorrent Web UI authentication failed")
+            if response.status != 204 and response.read().strip() != b"Ok.":
+                raise RuntimeError("qBittorrent Web UI authentication failed")
 
         add = Request(
             self.url + "/api/v2/torrents/add",
@@ -84,8 +83,20 @@ class QBittorrentClient:
         )
         with self.opener.open(add, timeout=10) as response:
             add_result = response.read().decode("utf-8").strip()
-        if add_result != "Ok.":
-            raise RuntimeError("qBittorrent rejected the torrent")
+        if add_result == "Ok.":
+            return
+
+        # qBittorrent 5.2+ reports added and pending torrents as JSON counts.
+        try:
+            result = json.loads(add_result)
+        except json.JSONDecodeError:
+            result = None
+        if isinstance(result, dict) and any(
+            type(count) is int and count > 0
+            for count in (result.get("success_count"), result.get("pending_count"))
+        ):
+            return
+        raise RuntimeError("qBittorrent rejected the torrent")
 
 
 class ReceiverServer(ThreadingHTTPServer):
@@ -150,7 +161,9 @@ class ReceiverHandler(BaseHTTPRequestHandler):
         request_id = str(uuid.uuid4())
         try:
             self.server.qbittorrent.add(uri.strip())
-        except (HTTPError, URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as error:
+        except (URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as error:
+            if isinstance(error, HTTPError):
+                error.close()
             LOG.error("qBittorrent failed for request %s: %s", request_id, error)
             self.send_json(502, {"error": "qBittorrent unavailable or rejected the request"})
             return

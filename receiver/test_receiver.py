@@ -2,15 +2,19 @@ import json
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest.mock import patch
 from urllib.parse import parse_qs
 
 from receiver import QBittorrentClient, ReceiverServer, valid_uri
 
 
 class FakeQBittorrent(BaseHTTPRequestHandler):
-    def reply(self, body, headers=None):
+    login_success = (200, "Ok.")
+    add_success = (200, "Ok.")
+
+    def reply(self, body, headers=None, *, status=200):
         body = body.encode()
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", "text/plain")
         self.send_header("Content-Length", str(len(body)))
         for name, value in (headers or {}).items():
@@ -23,7 +27,8 @@ class FakeQBittorrent(BaseHTTPRequestHandler):
         data = parse_qs(self.rfile.read(length).decode())
         if self.path == "/api/v2/auth/login":
             if data.get("username") == ["test-user"] and data.get("password") == ["test-password"]:
-                self.reply("Ok.", {"Set-Cookie": "SID=test-session; Path=/"})
+                status, body = self.login_success
+                self.reply(body, {"Set-Cookie": "SID=test-session; Path=/"}, status=status)
             else:
                 self.reply("Fails.")
             return
@@ -33,7 +38,8 @@ class FakeQBittorrent(BaseHTTPRequestHandler):
         if "reject.torrent" in data.get("urls", [""])[0]:
             self.reply("Fails.")
         else:
-            self.reply("Ok.")
+            status, body = self.add_success
+            self.reply(body, status=status)
 
     def log_message(self, fmt, *args):
         pass
@@ -96,6 +102,22 @@ class ReceiverTests(unittest.TestCase):
     def test_valid_torrent_url(self):
         status, payload = self.request("https://example.org/files/test.torrent")
         self.assertEqual(status, 202)
+
+    def test_modern_qbittorrent_responses(self):
+        cases = (
+            (200, {"success_count": 1, "pending_count": 0}, 202),
+            (202, {"success_count": 0, "pending_count": 1}, 202),
+            (200, {"success_count": 0, "pending_count": 0}, 502),
+            (409, {"success_count": 0, "pending_count": 0, "failure_count": 1}, 502),
+        )
+        for add_status, body, expected in cases:
+            with self.subTest(add_status=add_status, body=body), patch.multiple(
+                FakeQBittorrent, login_success=(204, ""), add_success=(add_status, json.dumps(body))
+            ):
+                status, payload = self.request("https://example.org/files/test.torrent")
+                self.assertEqual(status, expected)
+                if expected == 202:
+                    self.assertEqual(payload["status"], "queued")
 
     def test_rejects_bad_auth(self):
         status, payload = self.request("magnet:?xt=urn:btih:1234", "wrong")
