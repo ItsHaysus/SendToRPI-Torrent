@@ -20,6 +20,13 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self';"
   },
+  "protocol_handlers": [
+    {
+      "protocol": "magnet",
+      "name": "Send to Raspberry Pi",
+      "uriTemplate": "/popup.html#uri=%s"
+    }
+  ],
   "background": {
     "scripts": [
       "background.js"

@@ -3,6 +3,11 @@ const uriInput = document.getElementById("uri");
 const sendButton = document.getElementById("send");
 const result = document.getElementById("result");
 
+const handledUri = new URLSearchParams(window.location.hash.slice(1)).get("uri");
+if (/^magnet:\?/i.test(handledUri)) {
+  uriInput.value = handledUri;
+}
+
 sendButton.addEventListener("click", async () => {
   const uri = uriInput.value.trim();
   result.className = "";

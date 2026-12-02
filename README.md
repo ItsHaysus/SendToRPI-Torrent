@@ -163,6 +163,12 @@ badge shows `OK` when the receiver queues the magnet. The option applies to
 ordinary clicks on HTTP and HTTPS pages. The popup and context menu remain
 available for manual submissions.
 
+Some website buttons generate a magnet link when clicked. To send those links,
+open Firefox **Settings → General → Applications**, find **magnet**, and select
+**Use Send to Raspberry Pi**. Firefox opens the extension with the magnet filled
+in. Select **Send** to queue it on the Pi. You can also choose **Always ask** in
+Firefox to pick an application each time.
+
 ## Configure either extension
 
 Open the extension settings and enter:
