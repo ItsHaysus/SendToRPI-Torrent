@@ -6,8 +6,9 @@ For code changes:
    `git switch main` then `git pull --ff-only origin main`.
 2. Create a focused feature branch from `main`; do not make changes directly
    on `main`.
-3. Implement the change, run the relevant tests and checks, and commit it on
-   the feature branch. Run receiver tests from the repository root with
+3. Implement the change, apply the version bump described below, run the
+   relevant tests and checks, and commit the change and bump on the feature
+   branch. Run receiver tests from the repository root with
    `(cd receiver && python3 -m unittest -v test_receiver.py)`.
 4. Push the branch with upstream tracking and open a pull request targeting
    `main`. Do not merge the pull request unless explicitly asked.
@@ -19,17 +20,20 @@ Do not discard or overwrite unrelated worktree changes. If `main` cannot be
 fast-forwarded cleanly, stop and report the issue rather than force-updating
 the branch.
 
-## Release versioning
+## Versioning
 
-For each release, bump the version from the latest published release using
-Semantic Versioning (`MAJOR.MINOR.PATCH`):
+Bump the version with every new change, including fixes, features, and
+documentation-only changes. Include the bump in the same pull request, even
+when no release is planned. Start from the current version on up-to-date
+`main` and use Semantic Versioning (`MAJOR.MINOR.PATCH`):
 
 - **MAJOR** for breaking changes to supported behavior or interfaces.
 - **MINOR** for backward-compatible features.
-- **PATCH** for backward-compatible bug fixes.
+- **PATCH** for backward-compatible bug fixes and other changes that do not
+  add features or break compatibility.
 
 Reset MINOR and PATCH when bumping MAJOR, and reset PATCH when bumping MINOR.
-Before building release assets, update the version in both
+Apply each bump to both
 `firefox-extension/manifest.json` and `safari-extension/manifest.json`.
 Use the same version in the Safari app's marketing version, the release asset
 filenames, and the GitHub release tag (`vMAJOR.MINOR.PATCH`).
