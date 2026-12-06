@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Send to Raspberry Pi",
   "description": "Send a magnet link or torrent URL to a Raspberry Pi receiver.",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "icons": {
     "384": "ToolbarIcon.png"
   },

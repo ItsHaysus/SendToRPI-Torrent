@@ -32,29 +32,51 @@
 
     <section class="section" id="setup">
       <h2>Set up your Raspberry Pi</h2>
-      <p>Use Raspberry Pi OS with Python 3.9 or later and systemd. Install the receiver alongside qBittorrent on the same Pi.</p>
+      <p>Start with <a href="https://www.raspberrypi.com/documentation/computers/getting-started.html">Raspberry Pi OS</a> and connect the Pi to the same local network as your Firefox computer. Run the setup commands in a terminal on the Pi. The receiver needs Python 3.9 or later and systemd.</p>
       <ol class="steps">
         <li>
           <h3>Install qBittorrent</h3>
           <pre><code>sudo apt-get update
 sudo apt-get install qbittorrent-nox git python3 openssl</code></pre>
-          <p>Run <code>qbittorrent-nox</code> as the Linux user that will own the downloads. Complete first-run setup and configure the Web UI with a strong username and password. Keep the Web UI on <code>127.0.0.1:8080</code> when possible. Stop the foreground process once setup is complete, then start the packaged systemd service. Replace <code>your-user</code> with that Linux username.</p>
-          <pre><code>sudo systemctl enable --now qbittorrent-nox@your-user.service</code></pre>
+          <p>As the Linux user who will own the downloads, run <code>qbittorrent-nox</code> and accept the first-run prompt. Leave it running while you configure the Web UI.</p>
+          <p>Open <code>http://127.0.0.1:8080</code> in a browser on the Pi. For a headless Pi with SSH enabled, open a second terminal on your computer and create an SSH tunnel, then open the same URL in your computer’s browser. Replace <code>your-user</code> and <code>raspberrypi.local</code> with your Pi login and hostname or IP address.</p>
+          <pre><code>ssh -N -L 8080:127.0.0.1:8080 your-user@raspberrypi.local</code></pre>
+          <p>On qBittorrent 4.6.1 or later, sign in as <code>admin</code> using the temporary password printed by <code>qbittorrent-nox</code>. In <strong>Options → Web UI</strong>, set a permanent password and bind the Web UI to <code>127.0.0.1</code> on port <code>8080</code>. See the <a href="https://github.com/qbittorrent/qBittorrent/wiki/Web-UI-password-locked-on-qBittorrent-NO-X-(qbittorrent-nox)">qBittorrent Web UI guide</a> for sign-in help on older versions.</p>
+          <p>Press <kbd>Ctrl+C</kbd> in the terminal running qBittorrent. Then enable its systemd service, replacing <code>your-user</code> with the Linux user who ran it.</p>
+          <pre><code>sudo systemctl enable --now qbittorrent-nox@your-user.service
+sudo systemctl status qbittorrent-nox@your-user.service</code></pre>
         </li>
         <li>
           <h3>Install and configure the receiver</h3>
-          <p>The GitHub repository is private. You need an authorized checkout or a receiver package supplied by the maintainer. From the checkout or extracted package root, run:</p>
-          <pre><code>sudo ./receiver/install.sh
-openssl rand -hex 32
+          <p>Clone the <a href="https://github.com/ItsHaysus/SendToRPI-Torrent">public GitHub repository</a> on the Pi and run the installer.</p>
+          <pre><code>git clone https://github.com/ItsHaysus/SendToRPI-Torrent.git
+cd SendToRPI-Torrent
+sudo ./receiver/install.sh</code></pre>
+          <p>Generate a secret for Firefox, then open the receiver configuration.</p>
+          <pre><code>openssl rand -hex 32
 sudoedit /etc/send-to-rpi/config.json</code></pre>
-          <p>Set <code>qbittorrent_url</code> to the Web UI address and set <code>qbittorrent_username</code> and <code>qbittorrent_password</code> to the Web UI credentials. Save the generated value as <code>shared_secret</code>. If the Pi has a stable LAN IPv4 address, set <code>bind_host</code> to that address.</p>
-          <p class="callout">The receiver uses plain HTTP. Restrict TCP port <code>8787</code> to your trusted LAN with your firewall and keep the port off the public internet.</p>
+          <p>Set <code>shared_secret</code> to the generated value. Set <code>qbittorrent_username</code> and <code>qbittorrent_password</code> to your Web UI credentials, and leave <code>qbittorrent_url</code> at <code>http://127.0.0.1:8080</code> if you used the settings above.</p>
+          <p>Run <code>ip -4 -brief address show scope global</code> to find the Pi’s LAN interface and IPv4 address. If the address is fixed or reserved in your router, set <code>bind_host</code> to that address without the <code>/24</code> or other prefix length. Otherwise, keep the default <code>0.0.0.0</code> and restrict access with the firewall.</p>
+        </li>
+        <li>
+          <h3>Allow LAN access and start the receiver</h3>
+          <p class="callout">The extension sends the shared secret over plain HTTP. Limit TCP port <code>8787</code> to your trusted LAN and keep it off the public internet.</p>
+          <p>If you use UFW, replace <code>eth0</code> and <code>192.168.1.0/24</code> below with your actual LAN interface and subnet. If you manage the Pi over SSH, allow your SSH connection in the firewall before enabling it.</p>
+          <pre><code>sudo apt-get install ufw
+sudo ufw allow in on eth0 from 192.168.1.0/24 to any port 8787 proto tcp
+sudo ufw deny in 8787/tcp
+sudo ufw enable</code></pre>
+          <p>Start the receiver and enable it at boot.</p>
           <pre><code>sudo systemctl enable --now send-to-rpi
 sudo systemctl status send-to-rpi</code></pre>
         </li>
         <li id="firefox">
-          <h3>Connect Firefox to the Pi</h3>
-          <p>In desktop Firefox 140 or later, install Send to Raspberry Pi. Open the extension settings and enter your Pi’s LAN hostname or IPv4 address, receiver port (default <code>8787</code>), and the same <code>shared_secret</code>. Send a link and check that it appears in qBittorrent.</p>
+          <h3>Connect Firefox and verify</h3>
+          <p>In desktop Firefox 140 or later, install <a href="https://addons.mozilla.org/en-US/firefox/addon/send-to-raspberry-pi/">Send to Raspberry Pi</a>. In the extension settings, enter your Pi’s LAN hostname or IPv4 address, receiver port (default <code>8787</code>), and the receiver’s <code>shared_secret</code>. Send a magnet link or <code>.torrent</code> URL and check the qBittorrent queue.</p>
+          <p>If Firefox can’t connect, run this from your computer with the Pi’s actual LAN address. An HTTP <code>401</code> response confirms you reached the receiver without adding a torrent.</p>
+          <pre><code>curl --noproxy '*' --connect-timeout 5 -i -X POST http://192.168.1.50:8787/api/torrents</code></pre>
+          <p>If the request times out, check the receiver’s service status, bind address, and firewall. If Firefox reaches the receiver but it can’t queue a torrent, check the qBittorrent Web UI credentials and the receiver logs on the Pi.</p>
+          <pre><code>sudo journalctl -u send-to-rpi -n 50 --no-pager</code></pre>
         </li>
       </ol>
     </section>

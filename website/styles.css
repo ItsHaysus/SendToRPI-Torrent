@@ -40,7 +40,7 @@ h2 + p, h3 + p, p + p, pre + p, p + pre { margin-top: .85rem; }
 .flow span { display: block; color: var(--lime); font-weight: 700; }
 .flow small { font-size: .9rem; }
 .section { padding-block: clamp(2.5rem, 5vw, 4.5rem); border-top: 1px solid var(--line); }
-.steps { display: grid; gap: 1.8rem; padding-left: 1.6rem; margin: 2rem 0 0; max-width: 54rem; }
+.steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.8rem; padding-left: 1.6rem; margin: 2rem 0 0; max-width: 54rem; }
 .steps li { padding-left: .35rem; }
 .steps li::marker { color: var(--green); font-weight: 750; }
 code { font-family: ui-monospace, monospace; font-size: .88em; }
